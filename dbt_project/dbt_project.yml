@@ -1,0 +1,22 @@
+name: fabletics_ba
+version: '1.0.0'
+config-version: 2
+
+profile: fabletics_ba
+
+model-paths:      ["models"]
+analysis-paths:   ["analyses"]
+test-paths:       ["tests"]
+macro-paths:      ["macros"]
+seed-paths:       ["seeds"]
+target-path:      "target"
+clean-targets:    ["target", "dbt_packages"]
+
+models:
+  fabletics_ba:
+    staging:
+      +schema:       staging
+      +materialized: view        # staging = always fresh, cheap to recompute
+    marts:
+      +schema:       marts
+      +materialized: table       # marts = pre-computed for Tableau performance

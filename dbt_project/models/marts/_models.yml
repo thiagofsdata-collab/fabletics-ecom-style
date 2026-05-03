@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: mart_customer_deciles
+    description: >
+      One row per customer with lifetime revenue, contribution margin, and decile assignment.
+      Powers Q1 (decile concentration) and Q7 (VIP vs Guest) in Tableau.
+    columns:
+      - name: user_id
+        tests: [unique, not_null]
+      - name: revenue_decile
+        description: 1 = bottom 10% of spenders, 10 = top 10%. Computed over all customers.
+        tests: [not_null]
+      - name: segment_decile
+        description: Decile within the customer's own segment (VIP or Guest).
+
+  - name: mart_ltv_by_channel
+    description: >
+      One row per VIP customer with contribution margin at 3/6/12-month horizons
+      and registration channel. Powers Q2 (LTV by channel) and the CAC payback analysis.
+    columns:
+      - name: user_id
+        tests: [unique, not_null]
+      - name: contribution_12m
+        description: Sum of (unit_price - cogs) on non-returned items within 12 months of registration.
+
+  - name: mart_cohort_retention
+    description: >
+      One row per (cohort_month, acquisition_offer, month_number).
+      Tableau reads this as-is to build the retention heatmap for Q4.
+    columns:
+      - name: retention_rate
+        description: Percentage of the original cohort still active at month N.
+
+  - name: mart_skip_churn
+    description: >
+      One row per skipped subscription event with consecutive skip count
+      and whether the next event was a cancellation. Powers Q5.
+    columns:
+      - name: consecutive_skips
+        description: How many months in a row this member has been skipping (1–4+).
+      - name: followed_by_churn
+        description: TRUE if the next billing month event was a cancellation.
+
+  - name: mart_attribution
+    description: >
+      One row per first-purchase sale with both reg_channel and last_click_channel attached.
+      Powers Q6 — the attribution comparison analysis.
+    columns:
+      - name: sale_id
+        tests: [unique, not_null]
+      - name: attribution_differs
+        description: TRUE when last-click and registration-channel disagree. The gap IS the insight.
+
+  - name: mart_category_ltv
+    description: >
+      One row per customer with their first-purchase category and 12-month contribution.
+      Powers Q8 — category-driven LTV analysis.
+    columns:
+      - name: user_id
+        tests: [unique, not_null]
+      - name: contribution_12m
+        description: Total contribution margin in the 12 months following first purchase.

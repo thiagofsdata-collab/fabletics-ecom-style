@@ -1,0 +1,178 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: >
+      Source-system mirror. Mimics the client DWH structure (users, contacts,
+      informations, sales, payments, channels) plus subscription-specific extensions
+      (subscriptions, subscription_events, credit_ledger).
+
+    tables:
+      - name: users
+        description: Registered customers. Nullable city/gender per client spec.
+        columns:
+          - name: user_id
+            description: Primary key.
+            tests:
+              - unique
+              - not_null
+          - name: user_country_code
+            tests:
+              - not_null
+              - relationships:
+                  to: source('raw','countries')
+                  field: country_code
+          - name: user_acquisition_type
+            tests:
+              - not_null
+              - accepted_values:
+                  values: ['vip_new','vip_promo','guest']
+
+      - name: contacts
+        description: >
+          Per-user marketing touchpoints. Pre-reg rows retroactively materialized
+          from informations at registration; post-reg rows appended live.
+        columns:
+          - name: contact_id
+            tests:
+              - unique
+              - not_null
+          - name: contact_user_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('raw','users')
+                  field: user_id
+          - name: contact_channel_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('raw','channels')
+                  field: channel_id
+          - name: contact_is_last
+            tests:
+              - not_null
+
+      - name: sales
+        description: Order headers. sale_type denormalizes the VIP/guest/credit distinction.
+        columns:
+          - name: sale_id
+            tests:
+              - unique
+              - not_null
+          - name: sale_user_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('raw','users')
+                  field: user_id
+          - name: sale_type
+            tests:
+              - not_null
+              - accepted_values:
+                  values: ['first_purchase','credit_redemption','member_purchase','guest_purchase']
+
+      - name: sale_items
+        description: Line items. Returns are item-level.
+        columns:
+          - name: item_id
+            tests:
+              - unique
+              - not_null
+          - name: item_sale_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('raw','sales')
+                  field: sale_id
+          - name: item_product_id
+            tests:
+              - not_null
+              - relationships:
+                  to: source('raw','products')
+                  field: product_id
+
+      - name: payments
+        description: One payment per sale. Failed/refunded payments model involuntary churn.
+        columns:
+          - name: payment_id
+            tests:
+              - unique
+              - not_null
+          - name: pay_sale_id
+            tests:
+              - unique
+              - not_null
+              - relationships:
+                  to: source('raw','sales')
+                  field: sale_id
+          - name: pay_status
+            tests:
+              - accepted_values:
+                  values: ['success','failed','refunded']
+
+      - name: subscriptions
+        description: One per VIP user. UNIQUE on user_id (no reactivation history in this model).
+        columns:
+          - name: subscription_id
+            tests:
+              - unique
+              - not_null
+          - name: sub_user_id
+            tests:
+              - unique
+              - not_null
+              - relationships:
+                  to: source('raw','users')
+                  field: user_id
+
+      - name: subscription_events
+        description: >
+          Monthly billing events. Event-sourced — one row per (subscription, billing_month).
+          This is the table that powers all skip-rate and cohort-retention analyses.
+        columns:
+          - name: event_id
+            tests: [unique, not_null]
+          - name: event_type
+            tests:
+              - accepted_values:
+                  values: ['skipped','charged','cancelled','reactivated']
+
+      - name: credit_ledger
+        description: Lifecycle of every VIP credit — banked, redeemed, or expired.
+        columns:
+          - name: credit_id
+            tests: [unique, not_null]
+          - name: credit_status
+            tests:
+              - accepted_values:
+                  values: ['banked','redeemed','expired']
+
+      - name: products
+        description: Product catalog with category > class > subclass hierarchy.
+        columns:
+          - name: product_id
+            tests: [unique, not_null]
+          - name: product_sku
+            tests: [unique, not_null]
+
+      - name: informations
+        description: >
+          Daily aggregates of marketing impressions/clicks/spend by channel x country.
+          Anonymous — no user_id. Extended from client schema with info_spend for CAC analysis.
+        columns:
+          - name: info_id
+            tests: [unique, not_null]
+
+      - name: channels
+        description: Marketing channel lookup. 8 rows.
+        columns:
+          - name: channel_id
+            tests: [unique, not_null]
+
+      - name: countries
+        description: Country lookup. 3 rows — UK, DE, FR.
+        columns:
+          - name: country_code
+            tests: [unique, not_null]

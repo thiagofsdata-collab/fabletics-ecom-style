@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+.env.local
+
+# Data — never commit generated CSVs or DB dumps
+data/raw/*.csv
+data/raw/*.parquet
+data/postgres/
+
+# dbt
+dbt_project/target/
+dbt_project/dbt_packages/
+dbt_project/logs/
+dbt_project/.user.yml
+profiles.yml
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Tableau
+*.twbx
+!tableau/*.twb
+
+# OS
+Thumbs.db

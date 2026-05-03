@@ -1,0 +1,83 @@
+version: 2
+
+models:
+  - name: stg_users
+    description: Cleaned users table with segment label and cohort month.
+    columns:
+      - name: user_id
+        tests: [unique, not_null]
+      - name: cohort_month
+        description: First day of the user's registration month. Used as the cohort key in all retention analyses.
+        tests: [not_null]
+      - name: customer_segment
+        description: "Human-readable label: 'VIP — Promo', 'VIP — Standard', or 'Guest'."
+        tests: [not_null]
+      - name: is_vip
+        tests: [not_null]
+
+  - name: stg_contacts
+    description: >
+      Per-user marketing touchpoints with both the raw denormalized is_last flag
+      and a derived window-function version. Downstream models should prefer is_last_derived.
+    columns:
+      - name: contact_id
+        tests: [unique, not_null]
+      - name: is_last_derived
+        description: TRUE for the most recent contact per user. Derived via ROW_NUMBER(), more scalable than the raw flag.
+
+  - name: stg_sales
+    description: Order headers with date parts and a convenience is_vip_sale flag.
+    columns:
+      - name: sale_id
+        tests: [unique, not_null]
+      - name: sale_month
+        description: First day of the order month. Used for monthly revenue aggregations.
+        tests: [not_null]
+
+  - name: stg_sale_items
+    description: Line items with pre-computed line_revenue and line_contribution (zeroed for returns).
+    columns:
+      - name: item_id
+        tests: [unique, not_null]
+      - name: line_contribution
+        description: (unit_price - unit_cogs) * quantity, 0 if returned. The CM1 building block.
+
+  - name: stg_payments
+    description: Payments with is_successful boolean for clean filtering.
+    columns:
+      - name: payment_id
+        tests: [unique, not_null]
+      - name: sale_id
+        tests: [unique, not_null]
+
+  - name: stg_products
+    description: Product catalog with member_margin_pct derived field.
+    columns:
+      - name: product_id
+        tests: [unique, not_null]
+
+  - name: stg_subscriptions
+    description: Subscription records with is_active boolean and days_active duration.
+    columns:
+      - name: subscription_id
+        tests: [unique, not_null]
+      - name: user_id
+        tests: [unique, not_null]
+
+  - name: stg_subscription_events
+    description: Monthly billing events with is_skip/is_charge/is_cancellation booleans.
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+
+  - name: stg_credit_ledger
+    description: Credit lifecycle with days_to_redemption velocity field.
+    columns:
+      - name: credit_id
+        tests: [unique, not_null]
+
+  - name: stg_informations
+    description: Daily marketing aggregates with ctr_pct derived field.
+    columns:
+      - name: info_id
+        tests: [unique, not_null]
